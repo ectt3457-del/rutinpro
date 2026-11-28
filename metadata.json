@@ -1,0 +1,6 @@
+{
+  "name": "RutinPro",
+  "description": "Alışkanlık, fitness, beslenme, derin odaklanma ve kişisel gelişim için tam kapsamlı PWA platformu.",
+  "requestFramePermissions": ["camera", "notifications"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
