@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Check, Crown, KeyRound, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { PlanTier } from '../types';
+import { Check, Clock, Crown, KeyRound, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { CodePurchaseRequest, PlanTier } from '../types';
 import { formatRemainingPlanTime } from '../utils/date';
 
 interface UpgradeModalProps {
@@ -10,6 +10,7 @@ interface UpgradeModalProps {
   planExpiresAt: number | null;
   isOwner: boolean;
   lastPendingCode: string | null;
+  latestRequest: CodePurchaseRequest | null;
   onPurchasePlan: (plan: 'pro' | 'plus') => void;
   onResendLastCode: () => void;
   onRedeemCode: (code: string) => { ok: boolean; message: string };
@@ -22,6 +23,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   planExpiresAt,
   isOwner,
   lastPendingCode,
+  latestRequest,
   onPurchasePlan,
   onResendLastCode,
   onRedeemCode,
@@ -52,7 +54,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
               {isOwner
                 ? 'Kurucu (OWNER) hesabınızla tüm özellikler ömür boyu aktif.'
                 : currentPlan === 'free'
-                ? 'Pro veya Plus paketini seçtiğinde sana özel tek kullanımlık 30 günlük kod bildirim çubuğuna gönderilir.'
+                ? 'Pro veya Plus paketini seçtiğinde kurucuya bildirim gider; kurucu onayladığında 30 günlük kodun bildirim çubuğuna gelir.'
                 : `Aktif Paket: ${currentPlan.toUpperCase()} · ${formatRemainingPlanTime(planExpiresAt)}`}
             </p>
           </div>
@@ -123,12 +125,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 onPurchasePlan('pro');
                 setFeedback({
                   ok: true,
-                  text: '30 Günlük Pro kodunuz üretildi ve bildirim çubuğuna gönderildi!',
+                  text: '30 Günlük Pro talebiniz kurucuya gönderildi! Kurucu onayladığında kodunuz bildirim çubuğuna düşecek.',
                 });
               }}
               className="mt-5 w-full rounded-lg bg-emerald-500 py-2.5 px-4 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition-colors whitespace-nowrap"
             >
-              Pro Planı Satın Al (Kod Üret)
+              Pro Planı Satın Al (Kod İste)
             </button>
           </div>
 
@@ -163,15 +165,58 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 onPurchasePlan('plus');
                 setFeedback({
                   ok: true,
-                  text: '30 Günlük Plus (Elite) kodunuz üretildi ve bildirim çubuğuna gönderildi!',
+                  text: '30 Günlük Plus (Elite) talebiniz kurucuya gönderildi! Kurucu onayladığında kodunuz bildirim çubuğuna düşecek.',
                 });
               }}
               className="mt-5 w-full rounded-lg bg-amber-400 py-2.5 px-4 text-xs font-bold text-slate-950 hover:bg-amber-300 transition-colors whitespace-nowrap"
             >
-              Plus (Elite) Satın Al (Kod Üret)
+              Plus (Elite) Satın Al (Kod İste)
             </button>
           </div>
         </div>
+
+        {/* Live Request Status Banner for Buyer */}
+        {latestRequest && !isOwner && (
+          <div
+            className={`mt-5 rounded-xl border p-4 text-xs ${
+              latestRequest.status === 'pending'
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                : latestRequest.status === 'approved'
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Clock className="h-4 w-4 shrink-0" />
+                <div>
+                  <p className="font-bold">
+                    {latestRequest.status === 'pending' &&
+                      `${latestRequest.plan === 'plus' ? 'Plus (Elite)' : 'Pro Plan'} Talebiniz Kurucu Onayı Bekliyor`}
+                    {latestRequest.status === 'approved' &&
+                      `${latestRequest.plan === 'plus' ? 'Plus (Elite)' : 'Pro Plan'} Kodunuz Onaylandı!`}
+                    {latestRequest.status === 'rejected' &&
+                      `${latestRequest.plan === 'plus' ? 'Plus (Elite)' : 'Pro Plan'} Talebiniz Reddedildi`}
+                  </p>
+                  {latestRequest.status === 'approved' && latestRequest.generatedCode && (
+                    <p className="mt-0.5 font-mono font-bold text-emerald-400">
+                      Kodunuz: {latestRequest.generatedCode}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {latestRequest.status === 'approved' && latestRequest.generatedCode && (
+                <button
+                  type="button"
+                  onClick={() => setCodeInput(latestRequest.generatedCode ?? '')}
+                  className="rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-emerald-400 whitespace-nowrap"
+                >
+                  Kodu Kutuya Yapıştır
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Code Entry & Resend */}
         <div className="mt-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#141B29] p-5">
@@ -183,7 +228,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                   Kod Gir ve Etkinleştir
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Bildirim çubuğuna gelen tek kullanımlık 30 günlük aktivasyon kodunu buraya yapıştırın.
+                  Kurucu onayından sonra bildirim çubuğuna gelen tek kullanımlık 30 günlük aktivasyon kodunu buraya yapıştırın.
                 </p>
               </div>
             </div>
@@ -195,7 +240,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 onResendLastCode();
                 setFeedback({
                   ok: true,
-                  text: 'Son üretilen kod değiştirmeden bildirim çubuğuna tekrar gönderildi.',
+                  text: 'Son onaylanan kod değiştirmeden bildirim çubuğuna tekrar gönderildi.',
                 });
               }}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${

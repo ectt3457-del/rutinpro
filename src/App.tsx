@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Brain,
@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CodePurchaseRequest,
   IssuedCode,
   ModuleId,
   TopNotificationBanner,
@@ -33,12 +34,21 @@ import {
   setActiveSessionEmail,
 } from './store/storage';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { generateSignedCode, verifyAndRedeemCode } from './utils/codeSystem';
+import {
+  approvePurchaseRequest,
+  createPurchaseRequest,
+  generateSignedCode,
+  loadCodeRequests,
+  rejectPurchaseRequest,
+  syncCodeRequestsWithServer,
+  verifyAndRedeemCode,
+} from './utils/codeSystem';
 import {
   getNotificationPermission,
   requestNotificationPermission,
   sendBrowserNotification,
 } from './utils/notifications';
+import { playPostureChime } from './utils/audio';
 import { formatRemainingPlanTime } from './utils/date';
 import { AuthLanding } from './components/AuthLanding';
 import { InstallModal } from './components/InstallModal';
@@ -99,6 +109,9 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [banner, setBanner] = useState<TopNotificationBanner | null>(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [codeRequests, setCodeRequests] = useState<CodePurchaseRequest[]>(() => loadCodeRequests());
+  const notifiedOwnerReqIdsRef = useRef<Set<string>>(new Set());
+  const notifiedBuyerReqIdsRef = useRef<Set<string>>(new Set());
 
   const { canNativeInstall, isInstalled, platform, installNative } = usePWAInstall();
 
@@ -151,7 +164,11 @@ export default function App() {
     (
       title: string,
       message: string,
-      options?: { code?: string; tone?: TopNotificationBanner['tone'] }
+      options?: {
+        code?: string;
+        tone?: TopNotificationBanner['tone'];
+        actionRequest?: CodePurchaseRequest;
+      }
     ) => {
       setBanner({
         id: `notif_${Date.now()}`,
@@ -159,6 +176,7 @@ export default function App() {
         message,
         code: options?.code,
         tone: options?.tone ?? 'info',
+        actionRequest: options?.actionRequest,
       });
       sendBrowserNotification(title, options?.code ? `${message} Kod: ${options.code}` : message);
     },
@@ -173,6 +191,80 @@ export default function App() {
       return next;
     });
   }, []);
+
+  // Sync code purchase requests across tabs & server and trigger Owner / Buyer notifications
+  useEffect(() => {
+    if (!user) return;
+
+    const processRequests = (list: CodePurchaseRequest[]) => {
+      setCodeRequests(list);
+
+      if (user.isOwner) {
+        const nextPending = list.find(
+          (r) => r.status === 'pending' && !notifiedOwnerReqIdsRef.current.has(r.id)
+        );
+        if (nextPending) {
+          notifiedOwnerReqIdsRef.current.add(nextPending.id);
+          const planLabel = nextPending.plan === 'plus' ? 'Plus (Elite)' : 'Pro Plan';
+          playPostureChime(user.settings.soundEnabled);
+          showNotification(
+            `${nextPending.requesterName} ${planLabel} aldı — Kod üretilsin mi?`,
+            `${nextPending.requesterEmail} hesabına 30 günlük ${planLabel} aktivasyon kodu oluşturup göndermek istiyor musunuz?`,
+            { tone: 'gold', actionRequest: nextPending }
+          );
+        }
+      } else {
+        const myEmail = user.email.toLowerCase();
+        const resolved = list.find(
+          (r) =>
+            r.requesterEmail.toLowerCase() === myEmail &&
+            r.status !== 'pending' &&
+            !notifiedBuyerReqIdsRef.current.has(`${r.id}_${r.status}`)
+        );
+        if (resolved) {
+          notifiedBuyerReqIdsRef.current.add(`${resolved.id}_${resolved.status}`);
+          if (resolved.status === 'approved' && resolved.generatedCode) {
+            playPostureChime(user.settings.soundEnabled);
+            handleUpdateUser((prev) => ({
+              ...prev,
+              lastPendingCode: resolved.generatedCode,
+            }));
+            showNotification(
+              resolved.plan === 'plus'
+                ? 'Kurucu Onayladı! Plus (Elite) Kodun Hazır'
+                : 'Kurucu Onayladı! Pro Plan Kodun Hazır',
+              'Kurucu talebini onayladı. Tek kullanımlık 30 günlük kodunu "Kod Gir" kutusuna yapıştırabilirsin.',
+              { code: resolved.generatedCode, tone: resolved.plan === 'plus' ? 'gold' : 'success' }
+            );
+          } else if (resolved.status === 'rejected') {
+            showNotification(
+              'Kod Talebi Reddedildi',
+              'Kurucu bu satın alma talebini onaylamadı.',
+              { tone: 'warning' }
+            );
+          }
+        }
+      }
+    };
+
+    syncCodeRequestsWithServer().then(processRequests);
+
+    const interval = window.setInterval(() => {
+      syncCodeRequestsWithServer().then(processRequests);
+    }, 5000);
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'rutinpro_code_requests_v1') {
+        processRequests(loadCodeRequests());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [user?.id, user?.isOwner, user?.email, user?.settings.soundEnabled, showNotification, handleUpdateUser]);
 
   const handleReplaceAccount = useCallback((nextAccount: UserAccount) => {
     const { updated } = enforcePlanExpiration(nextAccount);
@@ -219,19 +311,58 @@ export default function App() {
     }
   };
 
-  const handlePurchasePlan = (plan: 'pro' | 'plus') => {
-    const entry = generateSignedCode(plan, 'checkout');
+  const handlePurchasePlan = async (plan: 'pro' | 'plus') => {
+    if (!user) return;
+    if (user.isOwner) {
+      const entry = generateSignedCode(plan, 'owner');
+      handleUpdateUser((prev) => ({
+        ...prev,
+        lastPendingCode: entry.code,
+        issuedCodes: [entry, ...prev.issuedCodes],
+      }));
+      showNotification(
+        `30 Günlük ${plan === 'plus' ? 'Plus' : 'Pro'} Kodu Üretildi`,
+        'Kurucu hesabınız için kod doğrudan oluşturuldu.',
+        { code: entry.code, tone: plan === 'plus' ? 'gold' : 'success' }
+      );
+      return;
+    }
+
+    const req = await createPurchaseRequest(user.name, user.email, plan);
+    setCodeRequests(loadCodeRequests());
+    const planLabel = plan === 'plus' ? 'Plus (Elite)' : 'Pro Plan';
+    showNotification(
+      `${planLabel} Talebin Kurucuya İletildi`,
+      'Kurucuya bildirim gönderildi. Kurucu onaylayıp kodu ürettiğinde bildirim çubuğuna otomatik olarak düşecektir.',
+      { tone: 'info' }
+    );
+    void req;
+  };
+
+  const handleApproveCodeRequest = async (requestId: string) => {
+    const { request, issuedCode } = await approvePurchaseRequest(requestId);
+    setCodeRequests(loadCodeRequests());
+    if (!request || !issuedCode) return;
+
     handleUpdateUser((prev) => ({
       ...prev,
-      lastPendingCode: entry.code,
-      issuedCodes: [entry, ...prev.issuedCodes],
+      issuedCodes: [issuedCode, ...prev.issuedCodes],
     }));
     showNotification(
-      plan === 'plus'
-        ? '30 Günlük Plus (Elite) Kodun Hazır!'
-        : '30 Günlük Pro Plan Kodun Hazır!',
-      'Bu tek kullanımlık kodu "Kod Gir" kutusuna yapıştırarak 30 günlük paketini başlatabilirsin.',
-      { code: entry.code, tone: plan === 'plus' ? 'gold' : 'success' }
+      `Kod Üretildi ve ${request.requesterName} Kullanıcısına Gönderildi`,
+      `${request.requesterEmail} için 30 günlük ${request.plan === 'plus' ? 'Plus (Elite)' : 'Pro Plan'} kodu oluşturuldu.`,
+      { code: issuedCode.code, tone: request.plan === 'plus' ? 'gold' : 'success' }
+    );
+  };
+
+  const handleRejectCodeRequest = async (requestId: string) => {
+    await rejectPurchaseRequest(requestId);
+    setCodeRequests(loadCodeRequests());
+    setBanner((prev) => (prev?.actionRequest?.id === requestId ? null : prev));
+    showNotification(
+      'Kod Talebi Reddedildi',
+      'Satın alma talebi reddedildi ve kod üretilmedi.',
+      { tone: 'warning' }
     );
   };
 
@@ -377,12 +508,24 @@ export default function App() {
     return false;
   };
 
+  const pendingOwnerRequestsCount = user.isOwner
+    ? codeRequests.filter((r) => r.status === 'pending').length
+    : 0;
+  const latestBuyerRequest = !user.isOwner
+    ? codeRequests.find((r) => r.requesterEmail.toLowerCase() === user.email.toLowerCase()) ?? null
+    : null;
+
   const currentNav = navItems.find((n) => n.id === activeModule) ?? navItems[0];
   const level = Math.floor(user.xp / 250) + 1;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#090C12] text-slate-900 dark:text-slate-100 flex">
-      <TopNotificationBar banner={banner} onDismiss={() => setBanner(null)} />
+      <TopNotificationBar
+        banner={banner}
+        onDismiss={() => setBanner(null)}
+        onApproveRequest={handleApproveCodeRequest}
+        onRejectRequest={handleRejectCodeRequest}
+      />
       <OfflineIndicator />
 
       <NotificationPermissionPrompt
@@ -431,7 +574,13 @@ export default function App() {
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
-                {locked && <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />}
+                {item.id === 'owner' && pendingOwnerRequestsCount > 0 ? (
+                  <span className="font-mono text-[11px] font-bold text-amber-400 tabular-nums shrink-0">
+                    {pendingOwnerRequestsCount}
+                  </span>
+                ) : (
+                  locked && <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                )}
               </button>
             );
           })}
@@ -582,6 +731,9 @@ export default function App() {
           {activeModule === 'owner' && user.isOwner && (
             <OwnerPanelModule
               user={user}
+              codeRequests={codeRequests}
+              onApproveRequest={handleApproveCodeRequest}
+              onRejectRequest={handleRejectCodeRequest}
               onGenerateOwnerCode={handleGenerateOwnerCode}
               onAddBonusXp={handleAddBonusXp}
               onOpenPromo={() => setPromoOpen(true)}
@@ -714,6 +866,7 @@ export default function App() {
         planExpiresAt={user.planExpiresAt}
         isOwner={user.isOwner}
         lastPendingCode={user.lastPendingCode}
+        latestRequest={latestBuyerRequest}
         onPurchasePlan={handlePurchasePlan}
         onResendLastCode={handleResendLastCode}
         onRedeemCode={handleRedeemCode}

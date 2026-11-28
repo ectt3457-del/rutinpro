@@ -3,6 +3,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { handleCoachRequest } from './api/coach.ts';
+import { handleCodeRequestsApi } from './api/code-requests.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,6 +25,16 @@ async function startServer() {
 
   app.post('/api/coach', async (req, res) => {
     const result = await handleCoachRequest(req.body ?? {});
+    res.status(result.status).json(result.payload);
+  });
+
+  app.get('/api/code-requests', (_req, res) => {
+    const result = handleCodeRequestsApi('GET');
+    res.status(result.status).json(result.payload);
+  });
+
+  app.post('/api/code-requests', (req, res) => {
+    const result = handleCodeRequestsApi('POST', req.body ?? {});
     res.status(result.status).json(result.payload);
   });
 

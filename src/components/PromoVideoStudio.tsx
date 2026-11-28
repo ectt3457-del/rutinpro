@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
   Film,
+  Image as ImageIcon,
   Monitor,
   Pause,
   Play,
@@ -11,6 +12,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { downloadProfileAvatarPng } from '../utils/profileAvatar';
 
 interface PromoVideoStudioProps {
   open: boolean;
@@ -947,17 +949,27 @@ export const PromoVideoStudio: React.FC<PromoVideoStudioProps> = ({ open, onClos
             </button>
           </div>
 
-          <button
-            type="button"
-            disabled={isRecording}
-            onClick={handleExportVideo}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-60"
-          >
-            <Download className="h-4 w-4" />
-            {isRecording
-              ? `Kaydediliyor (%${Math.round((currentTime / DURATION_SEC) * 100)})...`
-              : "Videoyu Oluştur ve İndir (YouTube'a Hazır)"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadProfileAvatarPng(1024)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-emerald-500 transition-colors"
+            >
+              <ImageIcon className="h-4 w-4 text-emerald-500" />
+              Profil Resmini İndir (PNG)
+            </button>
+            <button
+              type="button"
+              disabled={isRecording}
+              onClick={handleExportVideo}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              {isRecording
+                ? `Kaydediliyor (%${Math.round((currentTime / DURATION_SEC) * 100)})...`
+                : "Videoyu Oluştur ve İndir (YouTube'a Hazır)"}
+            </button>
+          </div>
         </div>
 
         {statusNote && (

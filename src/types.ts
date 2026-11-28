@@ -144,10 +144,22 @@ export interface UserAccount {
   settings: UserSettings;
 }
 
+export interface CodePurchaseRequest {
+  id: string;
+  requesterName: string;
+  requesterEmail: string;
+  plan: 'pro' | 'plus';
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: number;
+  resolvedAt: number | null;
+  generatedCode: string | null;
+}
+
 export interface TopNotificationBanner {
   id: string;
   title: string;
   message: string;
   code?: string;
   tone: 'info' | 'success' | 'warning' | 'gold';
+  actionRequest?: CodePurchaseRequest;
 }

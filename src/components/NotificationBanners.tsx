@@ -6,9 +6,16 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 interface TopNotificationBarProps {
   banner: TopNotificationBanner | null;
   onDismiss: () => void;
+  onApproveRequest?: (requestId: string) => void;
+  onRejectRequest?: (requestId: string) => void;
 }
 
-export const TopNotificationBar: React.FC<TopNotificationBarProps> = ({ banner, onDismiss }) => {
+export const TopNotificationBar: React.FC<TopNotificationBarProps> = ({
+  banner,
+  onDismiss,
+  onApproveRequest,
+  onRejectRequest,
+}) => {
   const [copied, setCopied] = useState(false);
 
   if (!banner) return null;
@@ -48,6 +55,26 @@ export const TopNotificationBar: React.FC<TopNotificationBarProps> = ({ banner, 
                 >
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? 'Kopyalandı' : 'Kodu Kopyala'}
+                </button>
+              </div>
+            )}
+            {banner.actionRequest && banner.actionRequest.status === 'pending' && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onApproveRequest?.(banner.actionRequest!.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition-colors whitespace-nowrap"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Evet, Kod Üret ve Gönder
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRejectRequest?.(banner.actionRequest!.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500/30 transition-colors whitespace-nowrap"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Reddet
                 </button>
               </div>
             )}
