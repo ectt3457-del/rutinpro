@@ -5,6 +5,7 @@ import {
   Brain,
   Check,
   Download,
+  Film,
   Flame,
   Lock,
   Sparkles,
@@ -17,12 +18,14 @@ import { loginAccount, quickCreateAccount, registerAccount } from '../store/stor
 interface AuthLandingProps {
   onAuthenticated: (account: UserAccount, isQuickCreate?: boolean) => void;
   onOpenInstallModal: () => void;
+  onOpenPromo: () => void;
   isInstalled: boolean;
 }
 
 export const AuthLanding: React.FC<AuthLandingProps> = ({
   onAuthenticated,
   onOpenInstallModal,
+  onOpenPromo,
   isInstalled,
 }) => {
   const [mode, setMode] = useState<'register' | 'login'>('register');
@@ -139,6 +142,13 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
                 >
                   <UserPlus className="h-4 w-4 text-emerald-500" />
                   Tek Tıkla Hızlı Başla
+                </button>
+                <button
+                  onClick={onOpenPromo}
+                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
+                >
+                  <Film className="h-4 w-4" />
+                  Reklam Videosu (YouTube)
                 </button>
               </div>
             </div>

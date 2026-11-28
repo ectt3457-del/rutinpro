@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   Download,
+  Film,
   LogOut,
   Moon,
   Save,
@@ -22,6 +23,7 @@ interface StatsSettingsModuleProps {
   onTestNotification: () => Promise<void>;
   onSignOut: () => void;
   onOpenUpgrade: () => void;
+  onOpenPromo: () => void;
 }
 
 export const StatsSettingsModule: React.FC<StatsSettingsModuleProps> = ({
@@ -31,6 +33,7 @@ export const StatsSettingsModule: React.FC<StatsSettingsModuleProps> = ({
   onTestNotification,
   onSignOut,
   onOpenUpgrade,
+  onOpenPromo,
 }) => {
   const [name, setName] = useState(user.name);
   const [calTarget, setCalTarget] = useState(String(user.settings.dailyCalorieTarget));
@@ -353,14 +356,24 @@ export const StatsSettingsModule: React.FC<StatsSettingsModuleProps> = ({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={onOpenUpgrade}
-                className="text-xs font-bold text-emerald-500 hover:underline"
-              >
-                Abonelik & Kod Yönetimi
-              </button>
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onOpenUpgrade}
+                  className="text-xs font-bold text-emerald-500 hover:underline"
+                >
+                  Abonelik & Kod Yönetimi
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenPromo}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-sky-400 hover:underline"
+                >
+                  <Film className="h-3.5 w-3.5" />
+                  YouTube Reklam Videosu
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={onSignOut}

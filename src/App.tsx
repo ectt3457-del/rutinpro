@@ -56,6 +56,7 @@ import { CoachPostureModule } from './components/modules/CoachPostureModule';
 import { ChallengesLeaderboardModule } from './components/modules/ChallengesLeaderboardModule';
 import { StatsSettingsModule } from './components/modules/StatsSettingsModule';
 import { OwnerPanelModule } from './components/modules/OwnerPanelModule';
+import { PromoVideoStudio } from './components/PromoVideoStudio';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -94,6 +95,7 @@ export default function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [promoOpen, setPromoOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [banner, setBanner] = useState<TopNotificationBanner | null>(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
@@ -344,6 +346,7 @@ export default function App() {
             }
           }}
           onOpenInstallModal={handleInstallClick}
+          onOpenPromo={() => setPromoOpen(true)}
           isInstalled={isInstalled}
         />
         <InstallModal
@@ -354,6 +357,7 @@ export default function App() {
           isInstalled={isInstalled}
           onNativeInstall={installNative}
         />
+        <PromoVideoStudio open={promoOpen} onClose={() => setPromoOpen(false)} />
       </>
     );
   }
@@ -572,6 +576,7 @@ export default function App() {
               onTestNotification={handleTestNotification}
               onSignOut={handleSignOut}
               onOpenUpgrade={() => setUpgradeModalOpen(true)}
+              onOpenPromo={() => setPromoOpen(true)}
             />
           )}
           {activeModule === 'owner' && user.isOwner && (
@@ -579,6 +584,7 @@ export default function App() {
               user={user}
               onGenerateOwnerCode={handleGenerateOwnerCode}
               onAddBonusXp={handleAddBonusXp}
+              onOpenPromo={() => setPromoOpen(true)}
             />
           )}
         </main>
@@ -712,6 +718,8 @@ export default function App() {
         onResendLastCode={handleResendLastCode}
         onRedeemCode={handleRedeemCode}
       />
+
+      <PromoVideoStudio open={promoOpen} onClose={() => setPromoOpen(false)} />
     </div>
   );
 }

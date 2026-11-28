@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Copy, Crown, KeyRound, Plus, Sparkles } from 'lucide-react';
+import { Check, Copy, Crown, Film, KeyRound, Plus, Sparkles } from 'lucide-react';
 import { IssuedCode, UserAccount } from '../../types';
 import { loadGlobalCodes } from '../../utils/codeSystem';
 
@@ -7,12 +7,14 @@ interface OwnerPanelModuleProps {
   user: UserAccount;
   onGenerateOwnerCode: (plan: 'pro' | 'plus') => IssuedCode;
   onAddBonusXp: (amount: number) => void;
+  onOpenPromo: () => void;
 }
 
 export const OwnerPanelModule: React.FC<OwnerPanelModuleProps> = ({
   user,
   onGenerateOwnerCode,
   onAddBonusXp,
+  onOpenPromo,
 }) => {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -55,14 +57,24 @@ export const OwnerPanelModule: React.FC<OwnerPanelModuleProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onAddBonusXp(1000)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Sparkles className="h-4 w-4" />
-            +1000 XP Ekle
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenPromo}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-500 hover:bg-emerald-500/25 transition-colors whitespace-nowrap"
+            >
+              <Film className="h-4 w-4" />
+              YouTube Reklam Videosu
+            </button>
+            <button
+              type="button"
+              onClick={() => onAddBonusXp(1000)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300 transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="h-4 w-4" />
+              +1000 XP Ekle
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
